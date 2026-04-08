@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🚴 骑行路线规划</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --green:#2ECC71;--greend:#27AE60;--teal:#1ABC9C;
+      --bg:#F0F4F3;--card:#fff;--text:#2C3E50;--muted:#7F8C8D;
+      --border:#E0E8E4;--r:14px;
+    }
+    html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+
+    /* ── App Shell ── */
+    .app{display:flex;flex-direction:column;height:100vh}
+    .header{background:linear-gradient(135deg,#27AE60,#1ABC9C);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0;box-shadow:0 2px 12px rgba(39,174,96,.3)}
+    .header-icon{font-size:24px}
+    .header-title{font-size:17px;font-weight:700}
+    .header-sub{font-size:11px;opacity:.85;margin-top:1px}
+
+    /* ── Mode Banner (Mobile / Desktop) ── */
+    #mobileBanner{display:none;background:linear-gradient(135deg,#E8F8F5,#EBF9F1);border-bottom:1.5px solid #C8EDD8;padding:10px 16px;font-size:12px;color:#1A6B47;line-height:1.6;flex-shrink:0}
+    #mobileBanner strong{color:#145A38}
+    @media(max-width:768px){#mobileBanner{display:block}}
+
+    /* ── Layout ── */
+    .main{display:flex;flex:1;overflow:hidden}
+    .sidebar{width:340px;background:var(--card);display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0;border-right:1px solid var(--border)}
+    @media(max-width:768px){
+      .main{flex-direction:column}
+      .sidebar{width:100%;max-height:55vh;border-right:none;border-bottom:1px solid var(--border)}
+    }
+    .panel{padding:14px 16px}
+    .panel-title{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px}
+
+    /* ── Form ── */
+    .form-group{margin-bottom:12px}
+    .form-label{font-size:13px;font-weight:600;margin-bottom:5px;display:flex;align-items:center;gap:5px}
+    .form-input{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;color:var(--text);background:#FAFCFB;outline:none;-webkit-appearance:none;transition:border-color .2s,box-shadow .2s}
+    .form-input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(46,204,113,.15);background:#fff}
+
+    .location-row{display:flex;gap:8px;align-items:center}
+    .location-row .form-input{flex:1}
+    .btn-locate{padding:10px 12px;background:#EBF9F1;color:var(--greend);border:1.5px solid #C8EDD8;border-radius:10px;font-size:18px;cursor:pointer;flex-shrink:0;transition:background .2s}
+    .btn-locate:hover{background:#D5F0E4}
+
+    /* ── Distance ── */
+    .dist-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+    .dist-big{font-size:28px;font-weight:800;color:var(--greend);line-height:1}
+    .dist-unit{font-size:13px;color:var(--muted)}
+    input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:3px;background:linear-gradient(to right,var(--green) 0%,var(--green) var(--fill,30%),#DDE8E4 var(--fill,30%),#DDE8E4 100%);outline:none;cursor:pointer;margin:5px 0}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--green);box-shadow:0 2px 6px rgba(46,204,113,.4);cursor:pointer}
+    input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--green);box-shadow:0 2px 6px rgba(46,204,113,.4);cursor:pointer}
+    .range-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
+
+    /* ── Tabs ── */
+    .tabs{display:flex;gap:7px;flex-wrap:wrap}
+    .tab{flex:1;min-width:60px;padding:8px 5px;border:1.5px solid var(--border);border-radius:10px;background:#FAFCFB;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;text-align:center;transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:3px}
+    .tab .ti{font-size:17px}
+    .tab.active{background:#EBF9F1;border-color:var(--green);color:var(--greend)}
+
+    /* ── Waypoints ── */
+    .wp-list{display:flex;flex-direction:column;gap:7px;margin-bottom:8px}
+    .wp-item{display:flex;align-items:center;gap:7px}
+    .wp-item .form-input{flex:1}
+    .btn-rm{padding:9px;background:#FFF0EE;color:#E74C3C;border:1.5px solid #FCDAD6;border-radius:8px;font-size:13px;cursor:pointer;transition:background .2s}
+    .btn-rm:hover{background:#FCDAD6}
+    .btn-add-wp{display:flex;align-items:center;gap:6px;padding:8px 14px;background:#F0FAF4;color:var(--greend);border:1.5px dashed #A8DEC0;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;width:100%;justify-content:center;transition:background .2s}
+    .btn-add-wp:hover{background:#E0F5E9}
+
+    /* ── Big Buttons ── */
+    .btn-plan{width:100%;padding:14px;background:linear-gradient(135deg,#27AE60,#1ABC9C);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s,box-shadow .15s;box-shadow:0 4px 15px rgba(39,174,96,.35)}
+    .btn-plan:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(39,174,96,.45)}
+    .btn-plan:active{transform:translateY(0)}
+    .btn-plan:disabled{background:#B8D4C4;box-shadow:none;cursor:not-allowed;transform:none}
+
+    /* Mobile Nav Button – prominent */
+    .btn-nav-mobile{width:100%;padding:14px;background:linear-gradient(135deg,#2980B9,#1ABC9C);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;display:none;align-items:center;justify-content:center;gap:8px;transition:transform .15s,box-shadow .15s;box-shadow:0 4px 15px rgba(41,128,185,.35);margin-bottom:10px}
+    .btn-nav-mobile:hover{transform:translateY(-1px)}
+    @media(max-width:768px){.btn-nav-mobile{display:flex}}
+
+    .btn-row{display:flex;gap:8px;margin-top:9px}
+    .btn-sec{flex:1;padding:10px;background:#fff;color:var(--text);border:1.5px solid var(--border);border-radius:10px;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;transition:background .2s}
+    .btn-sec:hover{background:#F5F8F6}
+
+    /* ── Route Info ── */
+    .route-info{background:linear-gradient(135deg,#EBF9F1,#E8F8F5);border:1.5px solid #C8EDD8;border-radius:12px;padding:13px;margin-bottom:12px;display:none}
+    .route-info.show{display:block}
+    .route-info-title{font-size:11px;font-weight:700;color:var(--greend);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+    .route-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+    .stat-item{text-align:center}
+    .stat-value{font-size:17px;font-weight:800;color:var(--greend);line-height:1.2}
+    .stat-label{font-size:10px;color:var(--muted);margin-top:2px}
+
+    /* ── Warning ── */
+    .warn{background:#FFF9E6;border:1.5px solid #F5D878;border-radius:10px;padding:9px 11px;font-size:12px;color:#856404;margin-bottom:10px;display:none;line-height:1.5}
+    .warn.show{display:block}
+
+    /* ── API Setup ── */
+    .api-setup{background:#FFF3E0;border:1.5px solid #FFB74D;border-radius:12px;padding:13px;margin-bottom:12px;font-size:12px;color:#7B4F00;line-height:1.6}
+    .api-setup strong{color:#E65100}
+    .api-key-row{display:flex;gap:7px;margin-top:8px}
+    .api-key-row .form-input{font-size:13px;padding:8px 11px}
+    .btn-save-key{padding:8px 14px;background:#FF8C00;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .2s}
+    .btn-save-key:hover{background:#E07A00}
+
+    /* ── Map ── */
+    #map-container{flex:1;position:relative;background:#E8F0EC}
+    #map{width:100%;height:100%}
+    .map-ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#9BB5A8;gap:10px}
+    .map-ph-icon{font-size:56px;opacity:.4}
+    .map-ph-text{font-size:15px;font-weight:500;opacity:.7}
+    .map-ph-sub{font-size:12px;opacity:.5}
+
+    /* Loading */
+    .loading{position:absolute;inset:0;background:rgba(255,255,255,.85);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;z-index:100}
+    .loading.show{display:flex}
+    .spinner{width:42px;height:42px;border:4px solid #C8EDD8;border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .loading-text{font-size:13px;color:var(--greend);font-weight:600}
+
+    /* Map controls */
+    .map-ctrl{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:7px;z-index:50}
+    .mc-btn{width:38px;height:38px;background:#fff;border:none;border-radius:9px;box-shadow:0 2px 10px rgba(0,0,0,.12);font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s}
+    .mc-btn:hover{background:#F5F8F6}
+
+    /* Toast */
+    .toast{position:fixed;bottom:70px;left:50%;transform:translateX(-50%) translateY(20px);background:#2C3E50;color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;opacity:0;transition:all .3s;z-index:999;white-space:nowrap;pointer-events:none;max-width:85vw;text-align:center}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+    /* Divider */
+    .div{height:1px;background:var(--border);margin:2px -16px 12px}
+
+    /* iPhone nav picker modal */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:none;align-items:flex-end;justify-content:center}
+    .modal-overlay.show{display:flex}
+    .modal-sheet{background:#fff;border-radius:20px 20px 0 0;padding:20px 16px 32px;width:100%;max-width:480px}
+    .modal-title{font-size:16px;font-weight:700;text-align:center;margin-bottom:16px;color:var(--text)}
+    .nav-app-list{display:flex;flex-direction:column;gap:10px}
+    .nav-app-btn{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1.5px solid var(--border);border-radius:12px;background:#FAFCFB;cursor:pointer;transition:background .2s;font-size:15px;font-weight:600;color:var(--text)}
+    .nav-app-btn:hover{background:#F0F4F3}
+    .nav-app-icon{font-size:28px;flex-shrink:0}
+    .nav-app-desc{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+    .modal-cancel{margin-top:12px;width:100%;padding:13px;background:#F5F5F5;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;color:var(--muted)}
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-icon">🚴</div>
+    <div>
+      <div class="header-title">骑行路线规划</div>
+      <div class="header-sub">Cycling Route Planner</div>
+    </div>
+  </div>
+
+  <!-- Mobile tips banner -->
+  <div id="mobileBanner">
+    📱 手机模式 · 点击 <strong>「唤起导航」</strong> 可直接调用手机地图 App 骑行导航，<strong>无需服务器、完全独立使用</strong>
+  </div>
+
+  <div class="main">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="panel">
+
+        <!-- API Setup -->
+        <div class="api-setup" id="apiSetupPanel">
+          <strong>📌 Web 地图配置（可选）</strong><br/>
+          填写高德 API Key 可在页面内查看路线地图。不填写也可正常使用下方「唤起导航」功能。<br/>
+          免费申请：<a href="https://lbs.amap.com/dev/key/app" target="_blank" style="color:#1E88E5">lbs.amap.com</a>
+          <div class="api-key-row">
+            <input class="form-input" id="apiKeyInput" type="text" placeholder="粘贴 API Key（可选）"/>
+            <button class="btn-save-key" onclick="saveApiKey()">保存</button>
+          </div>
+        </div>
+
+        <!-- Route info -->
+        <div class="route-info" id="routeInfo">
+          <div class="route-info-title">📊 路线信息</div>
+          <div class="route-stats">
+            <div class="stat-item"><div class="stat-value" id="infoDistance">—</div><div class="stat-label">距离 km</div></div>
+            <div class="stat-item"><div class="stat-value" id="infoDuration">—</div><div class="stat-label">预计时间</div></div>
+            <div class="stat-item"><div class="stat-value" id="infoCalorie">—</div><div class="stat-label">卡路里</div></div>
+          </div>
+        </div>
+
+        <!-- Distance warn -->
+        <div class="warn" id="distanceWarning">⚠️ 实际路网距离与目标有偏差，已规划最近似路线。</div>
+
+        <!-- Route mode -->
+        <div class="panel-title">路线模式</div>
+        <div class="tabs" style="margin-bottom:14px">
+          <button class="tab active" id="tab-ab" onclick="switchMode('ab')"><span class="ti">📍</span>A→B</button>
+          <button class="tab" id="tab-loop" onclick="switchMode('loop')"><span class="ti">🔄</span>环形</button>
+          <button class="tab" id="tab-explore" onclick="switchMode('explore')"><span class="ti">🧭</span>探索</button>
+        </div>
+
+        <!-- Origin -->
+        <div class="form-group">
+          <div class="form-label">📍 起点</div>
+          <div class="location-row">
+            <input class="form-input" id="originInput" type="text" placeholder="输入起点地址"/>
+            <button class="btn-locate" onclick="locateMe()" title="当前位置">📲</button>
+          </div>
+        </div>
+
+        <!-- Destination -->
+        <div id="destGroup" class="form-group">
+          <div class="form-label">🏁 目的地</div>
+          <input class="form-input" id="destInput" type="text" placeholder="输入目的地地址或名称"/>
+        </div>
+
+        <!-- Waypoints -->
+        <div id="wpGroup" class="form-group" style="display:none">
+          <div class="form-label">📌 途经点</div>
+          <div class="wp-list" id="wpList"></div>
+          <button class="btn-add-wp" onclick="addWp()">＋ 添加途经点</button>
+        </div>
+
+        <!-- Distance -->
+        <div class="form-group">
+          <div class="dist-header">
+            <div class="form-label">🎯 目标骑行距离</div>
+            <div><span class="dist-big" id="distDisplay">30</span><span class="dist-unit"> km</span></div>
+          </div>
+          <input type="range" id="distSlider" min="1" max="200" value="30" oninput="onSlider(this.value)"/>
+          <div class="range-labels"><span>1km</span><span>50km</span><span>100km</span><span>200km</span></div>
+          <input class="form-input" id="distManual" type="number" min="1" max="500" placeholder="直接输入公里数（如 42）"
+            style="margin-top:8px;font-size:14px;padding:8px 12px" oninput="onManual(this.value)"/>
+        </div>
+
+        <!-- Pref -->
+        <div class="form-group">
+          <div class="form-label">🚴 骑行偏好</div>
+          <div class="tabs">
+            <button class="tab active" id="pref-fastest" onclick="switchPref('fastest')"><span class="ti">⚡</span>最快</button>
+            <button class="tab" id="pref-scenic" onclick="switchPref('scenic')"><span class="ti">🌿</span>风景</button>
+            <button class="tab" id="pref-flat" onclick="switchPref('flat')"><span class="ti">🛣️</span>平坦</button>
+          </div>
+        </div>
+
+        <div class="div"></div>
+
+        <!-- ★ Mobile Nav Button (always visible on phone) -->
+        <button class="btn-nav-mobile" onclick="showNavPicker()">
+          📱 唤起手机导航 App
+        </button>
+
+        <!-- Web map plan button -->
+        <button class="btn-plan" id="planBtn" onclick="planRoute()">
+          🗺️ 在页面地图中规划
+        </button>
+
+        <div class="btn-row">
+          <button class="btn-sec" onclick="clearRoute()">🗑️ 清除</button>
+          <button class="btn-sec" onclick="shareRoute()">🔗 分享</button>
+          <button class="btn-sec" onclick="showNavPicker()">📱 导航</button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Map -->
+    <div id="map-container">
+      <div id="mapPh" class="map-ph">
+        <div class="map-ph-icon">🗺️</div>
+        <div class="map-ph-text">填写起点和目的地</div>
+        <div class="map-ph-sub">点击「在页面地图中规划」查看路线</div>
+      </div>
+      <div id="map"></div>
+      <div class="loading" id="loading"><div class="spinner"></div><div class="loading-text">正在规划路线...</div></div>
+      <div class="map-ctrl">
+        <button class="mc-btn" onclick="mapInstance&&mapInstance.zoomIn()">＋</button>
+        <button class="mc-btn" onclick="mapInstance&&mapInstance.zoomOut()">－</button>
+        <button class="mc-btn" onclick="mapInstance&&mapInstance.setFitView()">⊞</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Nav App Picker Modal -->
+<div class="modal-overlay" id="navModal" onclick="e=>e.target===this&&closeNavModal()">
+  <div class="modal-sheet">
+    <div class="modal-title">选择导航 App</div>
+    <div class="nav-app-list">
+      <div class="nav-app-btn" onclick="navWith('amap')">
+        <div class="nav-app-icon">🗺️</div>
+        <div><div>高德地图</div><div class="nav-app-desc">骑行导航最详细，推荐</div></div>
+      </div>
+      <div class="nav-app-btn" onclick="navWith('apple')">
+        <div class="nav-app-icon">🍎</div>
+        <div><div>Apple 地图</div><div class="nav-app-desc">iPhone 系统内置，无需安装</div></div>
+      </div>
+      <div class="nav-app-btn" onclick="navWith('google')">
+        <div class="nav-app-icon">🌐</div>
+        <div><div>Google 地图</div><div class="nav-app-desc">国际路线覆盖广</div></div>
+      </div>
+      <div class="nav-app-btn" onclick="navWith('baidu')">
+        <div class="nav-app-icon">📍</div>
+        <div><div>百度地图</div><div class="nav-app-desc">国内路网数据丰富</div></div>
+      </div>
+    </div>
+    <button class="modal-cancel" onclick="closeNavModal()">取消</button>
+  </div>
+</div>
+
+<script>
+// =====================
+// State
+// =====================
+let mapInstance=null, amapLoaded=false;
+let curMode='ab', curPref='fastest';
+let _originLL=null, _destLL=null;
+
+// =====================
+// API Key
+// =====================
+function getKey(){return localStorage.getItem('amap_key')||''}
+function saveApiKey(){
+  const k=document.getElementById('apiKeyInput').value.trim();
+  if(!k){showToast('请输入 API Key');return}
+  localStorage.setItem('amap_key',k);
+  showToast('✅ 保存成功，正在加载地图...');
+  document.getElementById('apiSetupPanel').style.display='none';
+  loadAMap(k);
+}
+function checkKey(){
+  const k=getKey();
+  if(k){document.getElementById('apiSetupPanel').style.display='none';loadAMap(k);}
+  else{
+    const p=new URLSearchParams(location.search);
+    if(p.get('key')) document.getElementById('apiKeyInput').value=p.get('key');
+  }
+}
+
+// =====================
+// AMap Loader
+// =====================
+function loadAMap(key){
+  if(amapLoaded)return;amapLoaded=true;
+  const s=document.createElement('script');
+  s.src=`https://webapi.amap.com/maps?v=2.0&key=${key}&plugin=AMap.Riding,AMap.Geocoder,AMap.AutoComplete,AMap.Scale`;
+  s.onload=initMap;
+  s.onerror=()=>{showToast('❌ 地图加载失败，检查 API Key');amapLoaded=false};
+  document.head.appendChild(s);
+}
+function initMap(){
+  mapInstance=new AMap.Map('map',{zoom:13,center:[116.397428,39.90923],mapStyle:'amap://styles/fresh',resizeEnable:true});
+  document.getElementById('mapPh').style.display='none';
+  mapInstance.addControl(new AMap.Scale());
+  setupAC('originInput');setupAC('destInput');
+  showToast('✅ 地图加载成功');
+}
+function setupAC(id){
+  if(!AMap.AutoComplete)return;
+  const ac=new AMap.AutoComplete({input:id});
+  ac.on('select',e=>{
+    const{lng,lat}=e.poi.location;
+    if(id==='destInput') _destLL=[lng,lat];
+    else _originLL=[lng,lat];
+  });
+}
+
+// =====================
+// Distance controls
+// =====================
+function onSlider(v){
+  document.getElementById('distDisplay').textContent=v;
+  document.getElementById('distManual').value=v;
+  setFill(v);
+}
+function onManual(v){
+  const val=Math.max(1,Math.min(500,parseInt(v)||1));
+  document.getElementById('distSlider').value=Math.min(val,200);
+  document.getElementById('distDisplay').textContent=val;
+  setFill(Math.min(val,200));
+}
+function setFill(v){
+  const pct=((v-1)/(200-1)*100).toFixed(1)+'%';
+  document.getElementById('distSlider').style.setProperty('--fill',pct);
+}
+setFill(30);
+
+// =====================
+// Mode / Pref
+// =====================
+function switchMode(m){
+  curMode=m;
+  document.querySelectorAll('[id^="tab-"]').forEach(el=>el.classList.remove('active'));
+  document.getElementById('tab-'+m).classList.add('active');
+  document.getElementById('destGroup').style.display=m==='ab'?'block':'none';
+  document.getElementById('wpGroup').style.display=m==='ab'?'block':'none';
+}
+function switchPref(p){
+  curPref=p;
+  document.querySelectorAll('[id^="pref-"]').forEach(el=>el.classList.remove('active'));
+  document.getElementById('pref-'+p).classList.add('active');
+}
+
+// =====================
+// Waypoints
+// =====================
+function addWp(){
+  const l=document.getElementById('wpList'),i=l.children.length;
+  const d=document.createElement('div');d.className='wp-item';
+  d.innerHTML=`<input class="form-input" type="text" placeholder="途经地址 ${i+1}"/><button class="btn-rm" onclick="this.parentElement.remove()">✕</button>`;
+  l.appendChild(d);
+}
+
+// =====================
+// Locate
+// =====================
+function locateMe(){
+  if(!navigator.geolocation){showToast('⚠️ 浏览器不支持定位');return}
+  const secure=location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname);
+  if(!secure){showLocateModal();return}
+  showToast('📲 获取位置中...');
+  navigator.geolocation.getCurrentPosition(
+    pos=>{
+      const{latitude:lat,longitude:lng}=pos.coords;
+      _originLL=[lng,lat];
+      if(mapInstance&&AMap.Geocoder){
+        new AMap.Geocoder().getAddress([lng,lat],(st,r)=>{
+          if(st==='complete'){
+            document.getElementById('originInput').value=r.regeocode.formattedAddress;
+            showToast('✅ 已定位');
+          }
+        });
+      } else {
+        document.getElementById('originInput').value=`${lat.toFixed(5)},${lng.toFixed(5)}`;
+        showToast('✅ 已获取坐标');
+      }
+      if(mapInstance){mapInstance.setCenter([lng,lat]);mapInstance.setZoom(14);}
+    },
+    err=>{
+      const msgs={1:'定位被拒绝，请在系统设置中允许浏览器访问位置',2:'无法获取位置信号',3:'定位超时，请重试'};
+      showToast('❌ '+(msgs[err.code]||'定位失败'));
+    },
+    {timeout:10000,maximumAge:60000,enableHighAccuracy:true}
+  );
+}
+
+function showLocateModal(){
+  const d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+  d.innerHTML=`<div style="background:#fff;border-radius:16px;padding:22px;max-width:320px;width:100%">
+    <div style="font-size:28px;margin-bottom:8px">📡</div>
+    <div style="font-size:16px;font-weight:700;margin-bottom:8px">需要 HTTPS 才能定位</div>
+    <div style="font-size:13px;color:#555;line-height:1.7;margin-bottom:16px">
+      iOS Safari 要求页面通过 <strong>HTTPS</strong> 才能定位。<br>
+      当前为 HTTP 局域网访问，浏览器已拦截定位请求。<br><br>
+      <strong>解决：</strong>手动输入起点地址即可正常使用全部功能 ✅<br>
+      或将页面部署到 Vercel（见 deploy-vercel.md）获取 HTTPS。
+    </div>
+    <button onclick="this.closest('div[style]').remove()" style="width:100%;padding:12px;background:linear-gradient(135deg,#27AE60,#1ABC9C);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer">知道了，手动输入</button>
+  </div>`;
+  d.addEventListener('click',e=>{if(e.target===d)d.remove()});
+  document.body.appendChild(d);
+}
+
+// =====================
+// Geocode
+// =====================
+function geocode(addr){
+  return new Promise((res,rej)=>{
+    new AMap.Geocoder({city:'全国'}).getLocation(addr,(st,r)=>{
+      if(st==='complete'&&r.geocodes.length>0){
+        const l=r.geocodes[0].location;res([l.lng,l.lat]);
+      } else rej('找不到地址：'+addr);
+    });
+  });
+}
+
+// =====================
+// Plan Route (web map)
+// =====================
+async function planRoute(){
+  if(!mapInstance){showToast('⏳ 请先配置 API Key 加载地图');return}
+  const origin=document.getElementById('originInput').value.trim();
+  const dest=document.getElementById('destInput').value.trim();
+  const km=parseInt(document.getElementById('distManual').value)||parseInt(document.getElementById('distDisplay').textContent)||30;
+  if(!origin){showToast('⚠️ 请填写起点');return}
+  if(curMode==='ab'&&!dest){showToast('⚠️ 请填写目的地');return}
+  setLoading(true);
+  document.getElementById('planBtn').disabled=true;
+  try{
+    if(!_originLL) _originLL=await geocode(origin);
+    if(curMode==='ab') await planAB(_originLL,dest,km);
+    else if(curMode==='loop') await planLoop(_originLL,km);
+    else await planExplore(_originLL,km);
+  }catch(e){showToast('❌ '+( e.message||e))}
+  finally{setLoading(false);document.getElementById('planBtn').disabled=false}
+}
+
+async function planAB(oLL,destText,km){
+  if(!_destLL) _destLL=await geocode(destText);
+  return new Promise((res,rej)=>{
+    new AMap.Riding({map:mapInstance}).search(
+      new AMap.LngLat(oLL[0],oLL[1]),
+      new AMap.LngLat(_destLL[0],_destLL[1]),
+      (st,r)=>{
+        if(st!=='complete'){rej(new Error('骑行路线规划失败'));return}
+        const route=r.routes[0];
+        const dkm=(route.distance/1000).toFixed(1);
+        const mins=Math.round(route.time/60);
+        const cal=Math.round(route.distance/1000*35);
+        showInfo(dkm,fmtTime(mins),cal);
+        if(Math.abs(dkm-km)>km*0.3&&km>5) document.getElementById('distanceWarning').classList.add('show');
+        else document.getElementById('distanceWarning').classList.remove('show');
+        mapInstance.setFitView();
+        showToast(`✅ 路线完成 ${dkm} km`);res();
+      }
+    );
+  });
+}
+
+async function planLoop(oLL,km){
+  const off=(km/2)*0.009;
+  const ang=(Date.now()%8)*45*Math.PI/180;
+  const mLL=[oLL[0]+off*Math.cos(ang),oLL[1]+off*Math.sin(ang)];
+  return new Promise((res,rej)=>{
+    new AMap.Riding({map:mapInstance}).search(
+      new AMap.LngLat(oLL[0],oLL[1]),new AMap.LngLat(mLL[0],mLL[1]),
+      (s1,r1)=>{
+        if(s1!=='complete'){rej(new Error('环形规划失败'));return}
+        new AMap.Riding({map:mapInstance}).search(
+          new AMap.LngLat(mLL[0],mLL[1]),new AMap.LngLat(oLL[0],oLL[1]),
+          (s2,r2)=>{
+            if(s2!=='complete'){rej(new Error('环形返程失败'));return}
+            const d=(r1.routes[0].distance+r2.routes[0].distance)/1000;
+            const t=Math.round((r1.routes[0].time+r2.routes[0].time)/60);
+            showInfo(d.toFixed(1),fmtTime(t),Math.round(d*35));
+            mapInstance.setFitView();showToast(`✅ 环形 ${d.toFixed(1)} km`);res();
+          }
+        );
+      }
+    );
+  });
+}
+
+async function planExplore(oLL,km){
+  const off=(km/2)*0.009,ang=Math.random()*Math.PI*2;
+  const dLL=[oLL[0]+off*Math.cos(ang),oLL[1]+off*Math.sin(ang)];
+  return new Promise((res,rej)=>{
+    new AMap.Riding({map:mapInstance}).search(
+      new AMap.LngLat(oLL[0],oLL[1]),new AMap.LngLat(dLL[0],dLL[1]),
+      (st,r)=>{
+        if(st!=='complete'){rej(new Error('探索规划失败'));return}
+        const d=r.routes[0].distance/1000;
+        showInfo(d.toFixed(1),fmtTime(Math.round(r.routes[0].time/60)),Math.round(d*35));
+        mapInstance.setFitView();showToast(`✅ 探索 ${d.toFixed(1)} km`);res();
+      }
+    );
+  });
+}
+
+// =====================
+// Nav App Picker
+// =====================
+function showNavPicker(){
+  const origin=document.getElementById('originInput').value.trim();
+  const dest=document.getElementById('destInput').value.trim();
+  if(!origin&&!dest){showToast('⚠️ 请至少填写起点或目的地');return}
+  document.getElementById('navModal').classList.add('show');
+}
+function closeNavModal(){document.getElementById('navModal').classList.remove('show')}
+
+function navWith(app){
+  closeNavModal();
+  const origin=document.getElementById('originInput').value.trim();
+  const dest=document.getElementById('destInput').value.trim();
+
+  // Build coordinate strings if available
+  const oLL=_originLL, dLL=_destLL;
+
+  if(app==='amap'){
+    // amap:// URL scheme → fallback to web
+    let url;
+    if(oLL&&dLL){
+      url=`https://uri.amap.com/navigation?from=${oLL[0]},${oLL[1]},${encodeURIComponent(origin||'起点')}&to=${dLL[0]},${dLL[1]},${encodeURIComponent(dest||'终点')}&mode=bike&callnative=1`;
+    } else if(dest){
+      url=`https://uri.amap.com/navigation?from=${encodeURIComponent(origin||'我的位置')}&to=${encodeURIComponent(dest)}&mode=bike&callnative=1`;
+    } else {
+      url=`https://uri.amap.com/search?keyword=${encodeURIComponent(origin)}&callnative=1`;
+    }
+    window.open(url,'_blank');
+  }
+  else if(app==='apple'){
+    // Apple Maps URL scheme
+    let url;
+    if(dLL){
+      url=`maps://?saddr=${oLL?oLL[1]+','+oLL[0]:''}${encodeURIComponent(origin||'')}&daddr=${dLL[1]},${dLL[0]}&dirflg=w`;
+    } else if(dest){
+      url=`maps://?q=${encodeURIComponent(dest)}&dirflg=w`;
+    } else {
+      url=`maps://?q=${encodeURIComponent(origin)}`;
+    }
+    // For web fallback
+    const webUrl=`https://maps.apple.com/?saddr=${encodeURIComponent(origin||'')}&daddr=${encodeURIComponent(dest||'')}&dirflg=w`;
+    // Try native first
+    const iframe=document.createElement('iframe');
+    iframe.style.display='none';iframe.src=url;
+    document.body.appendChild(iframe);
+    setTimeout(()=>{document.body.removeChild(iframe);},500);
+    setTimeout(()=>window.open(webUrl,'_blank'),300);
+  }
+  else if(app==='google'){
+    const url=`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin||'')}&destination=${encodeURIComponent(dest||'')}&travelmode=bicycling`;
+    window.open(url,'_blank');
+  }
+  else if(app==='baidu'){
+    let url;
+    if(oLL&&dLL){
+      url=`https://api.map.baidu.com/direction?origin=latlng:${oLL[1]},${oLL[0]}|name:${encodeURIComponent(origin||'起点')}&destination=latlng:${dLL[1]},${dLL[0]}|name:${encodeURIComponent(dest||'终点')}&mode=riding&output=html&src=webapp.cycling.planner`;
+    } else {
+      url=`https://api.map.baidu.com/direction?origin=${encodeURIComponent(origin||'我的位置')}&destination=${encodeURIComponent(dest||'')}&mode=riding&output=html&src=webapp.cycling.planner`;
+    }
+    window.open(url,'_blank');
+  }
+}
+
+// =====================
+// Helpers
+// =====================
+function fmtTime(m){return m<60?m+'分钟':`${Math.floor(m/60)}小时${m%60?m%60+'分':''}`}
+function showInfo(d,t,c){
+  document.getElementById('infoDistance').textContent=d;
+  document.getElementById('infoDuration').textContent=t;
+  document.getElementById('infoCalorie').textContent=c;
+  document.getElementById('routeInfo').classList.add('show');
+}
+function setLoading(v){document.getElementById('loading').classList.toggle('show',v)}
+function showToast(msg,dur=3000){
+  const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),dur);
+}
+function clearRoute(){
+  if(mapInstance)mapInstance.clearMap();
+  document.getElementById('routeInfo').classList.remove('show');
+  document.getElementById('distanceWarning').classList.remove('show');
+  _originLL=null;_destLL=null;
+  showToast('🗑️ 已清除');
+}
+function shareRoute(){
+  const o=encodeURIComponent(document.getElementById('originInput').value);
+  const d=encodeURIComponent(document.getElementById('destInput').value);
+  const km=document.getElementById('distDisplay').textContent;
+  const url=`${location.origin}${location.pathname}?origin=${o}&dest=${d}&km=${km}`;
+  if(navigator.share) navigator.share({title:'骑行路线',text:`${o}→${d} ${km}km`,url});
+  else navigator.clipboard?.writeText(url).then(()=>showToast('🔗 链接已复制'));
+}
+
+// =====================
+// Init
+// =====================
+(function init(){
+  const p=new URLSearchParams(location.search);
+  if(p.get('origin')) document.getElementById('originInput').value=p.get('origin');
+  if(p.get('dest')) document.getElementById('destInput').value=p.get('dest');
+  if(p.get('km')){const v=parseInt(p.get('km'))||30;onManual(v);}
+  checkKey();
+  // Close modal on overlay click
+  document.getElementById('navModal').addEventListener('click',function(e){if(e.target===this)closeNavModal()});
+})();
+</script>
+</body>
+</html>
